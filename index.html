@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maison Aurelia | Haute Horlogerie</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/environments/RoomEnvironment.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Cormorant+Garamond:ital,wght@0,300;0,500;1,300&family=Plus+Jakarta+Sans:wght@200;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --obsidian: #070709;
+            --champagne: #C9A96E;
+            --ivory: #F4F1EA;
+            --glass: rgba(15, 15, 18, 0.65);
+            --gold-glow: rgba(201, 169, 110, 0.3);
+        }
+
+        body {
+            background-color: var(--obsidian);
+            color: var(--ivory);
+            font-family: 'Plus+Jakarta+Sans', sans-serif;
+            overflow-x: hidden;
+        }
+
+        h1, h2, h3, .serif {
+            font-family: 'Cinzel', serif;
+        }
+
+        .garamond {
+            font-family: 'Cormorant Garamond', serif;
+        }
+
+        #webgl-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100vh;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .glass-panel {
+            background: var(--glass);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(201, 169, 110, 0.2);
+        }
+
+        .gold-border {
+            border-color: var(--champagne);
+        }
+
+        .text-gold {
+            color: var(--champagne);
+        }
+
+        .bg-gold {
+            background-color: var(--champagne);
+        }
+
+        .preloader {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            background: var(--obsidian);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .section-container {
+            position: relative;
+            z-index: 10;
+            min-height: 100vh;
+            pointer-events: none;
+        }
+
+        .content-box {
+            pointer-events: auto;
+        }
+
+        .hotspot {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background: var(--champagne);
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 0 15px var(--champagne);
+            transition: transform 0.3s ease;
+        }
+
+        .hotspot:hover {
+            transform: scale(1.5);
+        }
+
+        .drawer {
+            transform: translateX(100%);
+            transition: transform 0.5s cubic-bezier(0.77, 0, 0.175, 1);
+        }
+
+        .drawer.active {
+            transform: translateX(0);
+        }
+
+        .custom-cursor {
+            width: 20px;
+            height: 20px;
+            border: 1px solid var(--champagne);
+            border-radius: 50%;
+            position: fixed;
+            pointer-events: none;
+            z-index: 999;
+            transition: transform 0.1s ease;
+        }
+
+        ::-webkit-scrollbar {
+            width: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--obsidian);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--champagne);
+        }
+
+        .nav-link::after {
+            content: '';
+            position: absolute;
+            bottom: -2px;
+            left: 0;
+            width: 0;
+            height: 1px;
+            background: var(--champagne);
+            transition: width 0.3s ease;
+        }
+        .nav-link:hover::after {
+            width: 100%;
+        }
+
+        .material-btn.active {
+            border-color: var(--champagne);
+            background: rgba(201, 169, 110, 0.1);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="custom-cursor" id="cursor"></div>
+
+    <!-- Preloader -->
+    <div class="preloader" id="preloader">
+        <div class="mb-8 overflow-hidden">
+            <h1 class="text-4xl md:text-6xl tracking-[0.3em] font-light uppercase opacity-0" id="loader-logo">Maison Aurelia</h1>
+        </div>
+        <div class="w-48 h-[1px] bg-white/10 relative overflow-hidden">
+            <div class="absolute inset-0 bg-gold w-0" id="loader-bar"></div>
+        </div>
+        <div class="mt-4 garamond italic text-xl tracking-widest" id="loader-percent">0%</div>
+    </div>
+
+    <!-- Navigation -->
+    <nav class="fixed top-0 left-0 w-full z-50 px-8 py-6 flex justify-between items-center mix-blend-difference">
+        <div class="text-2xl tracking-[0.4em] font-bold serif uppercase">M.A</div>
+        <div class="hidden md:flex gap-12 text-[10px] tracking-[0.3em] uppercase">
+            <a href="#heritage" class="nav-link relative">Heritage</a>
+            <a href="#craftsmanship" class="nav-link relative">Craftsmanship</a>
+            <a href="#atelier" class="nav-link relative">360° Atelier</a>
+            <a href="#" onclick="toggleDrawer()" class="nav-link relative">Concierge</a>
+        </div>
+        <div class="md:hidden" onclick="toggleMobileMenu()">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M4 8h16M4 16h16"></path></svg>
+        </div>
+    </nav>
+
+    <!-- WebGL Canvas -->
+    <div id="webgl-container"></div>
+
+    <!-- UI Overlay Sections -->
+    <main>
+        <!-- Hero Section -->
+        <section class="section-container flex items-center px-8 md:px-24">
+            <div class="max-w-3xl content-box" id="hero-content">
+                <h2 class="text-xs tracking-[0.5em] uppercase text-gold mb-6 block">Est. 1892 • Geneve</h2>
+                <h1 class="text-6xl md:text-9xl leading-tight mb-8">The Echo of <br><span class="garamond italic font-light">Eternity</span></h1>
+                <p class="text-lg md:text-xl font-light max-w-md leading-relaxed opacity-70 mb-10">
+                    A masterwork of skeletonized precision, where time is not measured, but choreographed.
+                </p>
+                <div class="flex gap-8 items-center">
+                    <button onclick="gsap.to(window, {duration: 2, scrollTo: '#atelier'})" class="px-10 py-4 border border-gold-border text-[10px] tracking-[0.4em] uppercase hover:bg-gold hover:text-black transition-all duration-500">Explore Movement</button>
+                    <div class="h-[1px] w-24 bg-gold/30"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Heritage Section -->
+        <section id="heritage" class="section-container flex items-center justify-end px-8 md:px-24">
+            <div class="max-w-xl glass-panel p-12 content-box translate-y-20 opacity-0" id="heritage-card">
+                <h3 class="text-3xl mb-6">A Legacy Carved in Stone</h3>
+                <p class="garamond text-2xl italic mb-8 opacity-90">"We do not build watches. We capture the pulse of the universe in a sapphire cage."</p>
+                <p class="text-sm leading-relaxed opacity-60 mb-8">
+                    Every Maison Aurelia movement is born in our mountain atelier, where master watchmakers spend 800 hours hand-finishing a single tourbillon carriage. The Obsidian Series represents our pinnacle—an architectural fusion of volcanic stone and precious metals.
+                </p>
+                <div class="grid grid-cols-2 gap-8 border-t border-white/10 pt-8">
+                    <div>
+                        <span class="block text-gold text-2xl serif">382</span>
+                        <span class="text-[10px] uppercase tracking-widest opacity-50">Hand-set Components</span>
+                    </div>
+                    <div>
+                        <span class="block text-gold text-2xl serif">72h</span>
+                        <span class="text-[10px] uppercase tracking-widest opacity-50">Power Reserve</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Craftsmanship / Macro Section -->
+        <section id="craftsmanship" class="section-container flex items-center px-8 md:px-24">
+            <div class="max-w-lg content-box" id="macro-text">
+                <h3 class="text-gold text-xs tracking-[0.5em] uppercase mb-4">Precision Engineering</h3>
+                <h2 class="text-5xl mb-8">The Tourbillon <br>Heartbeat</h2>
+                <p class="text-sm leading-loose opacity-70 mb-8">
+                    Notice the 4 crimson ruby bearings, each friction-fitted to ensure near-zero energy loss. Our oscillating balance wheel beats at 21,600 vibrations per hour, visible through the double-arched sapphire dome.
+                </p>
+                <ul class="space-y-4">
+                    <li class="flex items-center gap-4 text-[10px] tracking-widest uppercase">
+                        <span class="w-8 h-[1px] bg-gold"></span> Grade 5 Titanium Bridges
+                    </li>
+                    <li class="flex items-center gap-4 text-[10px] tracking-widest uppercase">
+                        <span class="w-8 h-[1px] bg-gold"></span> Hand-Polished Anglage
+                    </li>
+                    <li class="flex items-center gap-4 text-[10px] tracking-widest uppercase">
+                        <span class="w-8 h-[1px] bg-gold"></span> Floating Obsidian Base
+                    </li>
+                </ul>
+            </div>
+        </section>
+
+        <!-- Atelier / Interactive Section -->
+        <section id="atelier" class="section-container relative flex flex-col justify-end pb-20 px-8 md:px-24">
+            <div class="absolute top-20 left-1/2 -translate-x-1/2 text-center pointer-events-none">
+                <h2 class="text-2xl tracking-[0.8em] uppercase mb-2">360° Atelier</h2>
+                <p class="text-[10px] tracking-widest opacity-40 uppercase">Click & Drag to Inspect</p>
+            </div>
+
+            <!-- Hotspots (Simulated via overlay) -->
+            <div id="hotspot-container" class="absolute inset-0 pointer-events-none">
+                <!-- Hotspot 1 -->
+                <div class="hotspot content-box group" style="top: 45%; left: 48%;">
+                    <div class="absolute left-8 top-1/2 -translate-y-1/2 w-48 glass-panel p-4 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
+                        <p class="text-[10px] uppercase tracking-widest text-gold mb-1">The Escapement</p>
+                        <p class="text-[10px] opacity-70">Silicon lever with diamond-coated pallets for extreme longevity.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex flex-col md:flex-row justify-between items-end gap-8 content-box">
+                <div class="glass-panel p-6 flex gap-4">
+                    <button onclick="updateMaterial('gold')" class="material-btn active w-12 h-12 rounded-full border border-white/10 flex items-center justify-center transition-all" title="18k Rose Gold">
+                        <div class="w-6 h-6 rounded-full bg-[#C9A96E]"></div>
+                    </button>
+                    <button onclick="updateMaterial('platinum')" class="material-btn w-12 h-12 rounded-full border border-white/10 flex items-center justify-center transition-all" title="950 Platinum">
+                        <div class="w-6 h-6 rounded-full bg-[#E5E4E2]"></div>
+                    </button>
+                    <button onclick="updateMaterial('carbon')" class="material-btn w-12 h-12 rounded-full border border-white/10 flex items-center justify-center transition-all" title="Forged Carbon">
+                        <div class="w-6 h-6 rounded-full bg-[#222]"></div>
+                    </button>
+                </div>
+                
+                <div class="glass-panel p-8 max-w-sm">
+                    <h4 class="serif text-xl mb-4">Request Allocation</h4>
+                    <p class="text-xs opacity-60 mb-6 leading-relaxed">Due to the artisanal nature of our production, the Obsidian Series is limited to 12 pieces annually.</p>
+                    <button onclick="toggleDrawer()" class="w-full py-4 bg-gold text-black text-[10px] tracking-[0.3em] font-bold uppercase hover:bg-white transition-colors">Contact Concierge</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-black py-20 px-8 border-t border-white/5 relative z-10">
+        <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-12">
+            <div class="col-span-1 md:col-span-2">
+                <h2 class="text-3xl tracking-[0.4em] mb-8">MAISON AURELIA</h2>
+                <p class="max-w-sm opacity-40 text-sm leading-loose">
+                    Defining the future of horological art through centuries of tradition and avant-garde material science.
+                </p>
+            </div>
+            <div>
+                <h4 class="text-gold text-[10px] tracking-[0.3em] uppercase mb-6">Collections</h4>
+                <ul class="space-y-4 text-xs opacity-60">
+                    <li><a href="#" class="hover:text-gold">The Obsidian</a></li>
+                    <li><a href="#" class="hover:text-gold">Celestial Tourbillon</a></li>
+                    <li><a href="#" class="hover:text-gold">Chronos Skeleton</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4 class="text-gold text-[10px] tracking-[0.3em] uppercase mb-6">Experience</h4>
+                <ul class="space-y-4 text-xs opacity-60">
+                    <li><a href="#" class="hover:text-gold">Private Viewings</a></li>
+                    <li><a href="#" class="hover:text-gold">Atelier Tour</a></li>
+                    <li><a href="#" class="hover:text-gold">Service & Care</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="max-w-7xl mx-auto mt-20 pt-8 border-t border-white/5 flex flex-col md:flex-row justify-between items-center gap-4">
+            <p class="text-[10px] opacity-30 tracking-widest uppercase">© 2024 Maison Aurelia. All Rights Reserved.</p>
+            <div class="flex gap-8 text-[10px] opacity-30 tracking-widest uppercase">
+                <a href="#">Privacy</a>
+                <a href="#">Terms</a>
+                <a href="#">Instagram</a>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Concierge Drawer -->
+    <div id="drawer" class="fixed top-0 right-0 h-full w-full md:w-[450px] bg-obsidian z-[100] drawer border-l border-gold/20 p-12 flex flex-col">
+        <button onclick="toggleDrawer()" class="absolute top-8 right-8 text-gold uppercase text-[10px] tracking-widest">Close [X]</button>
+        <div class="mt-20">
+            <h2 class="text-4xl mb-2">Concierge</h2>
+            <p class="garamond italic text-xl opacity-60 mb-12">Personalized service for the discerning collector.</p>
+            
+            <form id="concierge-form" onsubmit="handleForm(event)" class="space-y-8">
+                <div class="relative">
+                    <label class="text-[10px] uppercase tracking-widest opacity-40 block mb-2">Full Name</label>
+                    <input type="text" required class="w-full bg-transparent border-b border-white/10 py-2 focus:border-gold outline-none transition-colors">
+                </div>
+                <div class="relative">
+                    <label class="text-[10px] uppercase tracking-widest opacity-40 block mb-2">Email Address</label>
+                    <input type="email" required class="w-full bg-transparent border-b border-white/10 py-2 focus:border-gold outline-none transition-colors">
+                </div>
+                <div class="relative">
+                    <label class="text-[10px] uppercase tracking-widest opacity-40 block mb-2">Interested In</label>
+                    <select class="w-full bg-transparent border-b border-white/10 py-2 focus:border-gold outline-none transition-colors appearance-none">
+                        <option class="bg-black">Obsidian Series</option>
+                        <option class="bg-black">Bespoke Commission</option>
+                        <option class="bg-black">Private Viewing</option>
+                    </select>
+                </div>
+                <div class="relative">
+                    <label class="text-[10px] uppercase tracking-widest opacity-40 block mb-2">Message</label>
+                    <textarea rows="4" class="w-full bg-transparent border-b border-white/10 py-2 focus:border-gold outline-none transition-colors resize-none"></textarea>
+                </div>
+                <button type="submit" class="w-full py-5 bg-gold text-black text-[10px] tracking-[0.4em] font-bold uppercase">Send Inquiry</button>
+            </form>
+
+            <div id="success-msg" class="hidden mt-8 p-6 glass-panel text-center">
+                <p class="text-gold uppercase text-xs tracking-widest">Inquiry Received</p>
+                <p class="text-sm opacity-60 mt-2">A specialist will contact you within 24 hours.</p>
+            </div>
+
+            <div class="mt-auto pt-12 border-t border-white/5">
+                <p class="text-[10px] uppercase tracking-[0.2em] opacity-40 mb-4">Direct Access</p>
+                <a href="https://wa.me/1234567890" target="_blank" class="flex items-center gap-4 group">
+                    <span class="text-xl serif group-hover:text-gold transition-colors">WhatsApp Concierge</span>
+                    <svg class="w-4 h-4 group-hover:translate-x-2 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M17 8l4 4m0 0l-4 4m4-4H3"></path></svg>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mobile Menu -->
+    <div id="mobile-menu" class="fixed inset-0 bg-obsidian z-[90] hidden flex-col items-center justify-center gap-8 text-2xl uppercase tracking-[0.3em] font-light">
+        <button onclick="toggleMobileMenu()" class="absolute top-8 right-8 text-gold text-xs">Close</button>
+        <a href="#heritage" onclick="toggleMobileMenu()">Heritage</a>
+        <a href="#craftsmanship" onclick="toggleMobileMenu()">Craftsmanship</a>
+        <a href="#atelier" onclick="toggleMobileMenu()">360° Atelier</a>
+        <a href="#" onclick="toggleMobileMenu(); toggleDrawer();">Concierge</a>
+    </div>
+
+    <script>
+        // --- THREE.JS ENGINE ---
+        let scene, camera, renderer, model, controls, environment;
+        let gears = [];
+        let materials = {};
+        
+        function initThree() {
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 0, 10);
+
+            renderer = new THREE.WebGLRenderer({ 
+                antialias: true, 
+                alpha: true,
+                powerPreference: "high-performance"
+            });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.2;
+            document.getElementById('webgl-container').appendChild(renderer.domElement);
+
+            // Environment & Lighting
+            const pmremGenerator = new THREE.PMREMGenerator(renderer);
+            pmremGenerator.compileEquirectangularShader();
+            const roomEnv = new THREE.RoomEnvironment();
+            environment = pmremGenerator.fromScene(roomEnv).texture;
+            scene.environment = environment;
+
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+            scene.add(ambientLight);
+
+            const spotLight = new THREE.SpotLight(0xC9A96E, 10);
+            spotLight.position.set(5, 10, 5);
+            spotLight.castShadow = true;
+            spotLight.shadow.mapSize.width = 2048;
+            spotLight.shadow.mapSize.height = 2048;
+            scene.add(spotLight);
+
+            const rimLight = new THREE.PointLight(0xC9A96E, 2);
+            rimLight.position.set(-5, 2, -5);
+            scene.add(rimLight);
+
+            // Create Watch Model (Procedural)
+            model = new THREE.Group();
+            
+            // Pedestal (Obsidian)
+            const pedestalGeo = new THREE.BoxGeometry(4, 0.5, 4);
+            const pedestalMat = new THREE.MeshStandardMaterial({ 
+                color: 0x070709, 
+                roughness: 0.1, 
+                metalness: 0.9 
+            });
+            const pedestal = new THREE.Mesh(pedestalGeo, pedestalMat);
+            pedestal.position.y = -2.5;
+            pedestal.receiveShadow = true;
+            model.add(pedestal);
+
+            // Movement Materials
+            materials.gold = new THREE.MeshPhysicalMaterial({ 
+                color: 0xC9A96E, metalness: 1, roughness: 0.15, 
+                envMap: environment, clearcoat: 1 
+            });
+            materials.platinum = new THREE.MeshPhysicalMaterial({ 
+                color: 0xE5E4E2, metalness: 1, roughness: 0.1, 
+                envMap: environment, clearcoat: 1 
+            });
+            materials.carbon = new THREE.MeshStandardMaterial({ 
+                color: 0x111111, roughness: 0.8, metalness: 0.2 
+            });
+            materials.ruby = new THREE.MeshPhongMaterial({ 
+                color: 0x9b111e, emissive: 0x330000, shininess: 100 
+            });
+            materials.sapphire = new THREE.MeshPhysicalMaterial({
+                color: 0xffffff, transmission: 1, opacity: 0.2, 
+                transparent: true, roughness: 0, thickness: 0.5
+            });
+
+            // Central Movement Skeleton
+            const mainPlateGeo = new THREE.CylinderGeometry(1.8, 1.8, 0.1, 64);
+            const mainPlate = new THREE.Mesh(mainPlateGeo, materials.gold);
+            mainPlate.position.y = -0.5;
+            model.add(mainPlate);
+
+            // Floating Gears
+            for(let i = 0; i < 8; i++) {
+                const gearSize = 0.3 + Math.random() * 0.6;
+                const gearGeo = new THREE.TorusGeometry(gearSize, 0.05, 16, 50);
+                const gear = new THREE.Mesh(gearGeo, materials.gold);
+                gear.position.set(
+                    Math.cos(i) * 1.2,
+                    -0.3 + (Math.random() * 0.6),
+                    Math.sin(i) * 1.2
+                );
+                gear.rotation.x = Math.PI / 2;
+                model.add(gear);
+                gears.push({ mesh: gear, speed: (Math.random() - 0.5) * 0.02 });
+            }
+
+            // Tourbillon Cage (The Heart)
+            const heartGroup = new THREE.Group();
+            const cageGeo = new THREE.TorusGeometry(0.5, 0.02, 16, 100);
+            const cage = new THREE.Mesh(cageGeo, materials.gold);
+            heartGroup.add(cage);
+            
+            // Rubies
+            for(let j = 0; j < 4; j++) {
+                const ruby = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 16), materials.ruby);
+                ruby.position.set(Math.cos(j * Math.PI/2) * 0.4, 0, Math.sin(j * Math.PI/2) * 0.4);
+                heartGroup.add(ruby);
+            }
+
+            const balanceWheel = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.03, 16, 100), materials.platinum);
+            balanceWheel.rotation.x = Math.PI / 2;
+            heartGroup.add(balanceWheel);
+            
+            heartGroup.position.y = 0.5;
+            model.add(heartGroup);
+            gears.push({ mesh: heartGroup, speed: 0.05, isHeart: true });
+
+            // Sapphire Dome
+            const domeGeo = new THREE.SphereGeometry(2.5, 32, 32, 0, Math.PI * 2, 0, Math.PI / 2);
+            const dome = new THREE.Mesh(domeGeo, materials.sapphire);
+            dome.position.y = -0.6;
+            model.add(dome);
+
+            // Floating Motes
+            const motesGeo = new THREE.BufferGeometry();
+            const motesCount = 200;
+            const posArray = new Float32Array(motesCount * 3);
+            for(let i = 0; i < motesCount * 3; i++) {
+                posArray[i] = (Math.random() - 0.5) * 10;
+            }
+            motesGeo.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+            const motesMat = new THREE.PointsMaterial({ color: 0xC9A96E, size: 0.02, transparent: true, opacity: 0.5 });
+            const motes = new THREE.Points(motesGeo, motesMat);
+            scene.add(motes);
+
+            scene.add(model);
+
+            // Controls
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.enableZoom = false;
+            controls.enabled = false; // Disabled by default for scroll sections
+
+            animate();
+        }
+
+        function updateMaterial(type) {
+            const mat = materials[type];
+            model.traverse((child) => {
+                if (child.isMesh && child.material !== materials.ruby && child.material !== materials.sapphire && child.geometry.type !== 'BoxGeometry') {
+                    child.material = mat;
+                }
+            });
+            
+            // UI Update
+            document.querySelectorAll('.material-btn').forEach(btn => btn.classList.remove('active'));
+            event.currentTarget.classList.add('active');
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            // Animate Gears
+            gears.forEach(g => {
+                if(g.isHeart) {
+                    g.mesh.rotation.y += g.speed;
+                    // Pulse effect
+                    const s = 1 + Math.sin(Date.now() * 0.005) * 0.05;
+                    g.mesh.scale.set(s, s, s);
+                } else {
+                    g.mesh.rotation.z += g.speed;
+                }
+            });
+
+            if(controls.enabled) controls.update();
+            
+            renderer.render(scene, camera);
+        }
+
+        // --- GSAP SCROLL CHOREOGRAPHY ---
+        function initScrollAnimations() {
+            gsap.registerPlugin(ScrollTrigger);
+
+            // Loader Animation
+            const tl = gsap.timeline();
+            tl.to("#loader-bar", { width: "100%", duration: 2, ease: "power2.inOut" })
+              .to("#loader-logo", { opacity: 1, duration: 1 }, "-=1")
+              .to("#preloader", { y: "-100%", duration: 1.5, ease: "expo.inOut" })
+              .from("#hero-content > *", { y: 50, opacity: 0, stagger: 0.2, duration: 1 }, "-=0.5");
+
+            // Percentage counter
+            let obj = { val: 0 };
+            gsap.to(obj, {
+                val: 100,
+                duration: 2,
+                onUpdate: () => {
+                    document.getElementById('loader-percent').innerHTML = Math.floor(obj.val) + "%";
+                }
+            });
+
+            // Camera Movements
+            gsap.to(camera.position, {
+                z: 6,
+                scrollTrigger: {
+                    trigger: "#heritage",
+                    start: "top bottom",
+                    end: "top top",
+                    scrub: 1
+                }
+            });
+
+            gsap.to(model.position, {
+                x: -3,
+                scrollTrigger: {
+                    trigger: "#heritage",
+                    start: "top bottom",
+                    end: "top top",
+                    scrub: 1
+                }
+            });
+
+            gsap.to("#heritage-card", {
+                opacity: 1,
+                y: 0,
+                scrollTrigger: {
+                    trigger: "#heritage",
+                    start: "top 60%",
+                    toggleActions: "play none none reverse"
+                }
+            });
+
+            // Macro Zoom
+            gsap.to(camera.position, {
+                x: 0,
+                y: 0.5,
+                z: 2.5,
+                scrollTrigger: {
+                    trigger: "#craftsmanship",
+                    start: "top bottom",
+                    end: "top top",
+                    scrub: 1
+                }
+            });
+
+            gsap.to(model.position, {
+                x: 1.5,
+                scrollTrigger: {
+                    trigger: "#craftsmanship",
+                    start: "top bottom",
+                    end: "top top",
+                    scrub: 1
+                }
+            });
+
+            // Atelier Transition
+            ScrollTrigger.create({
+                trigger: "#atelier",
+                start: "top 20%",
+                onEnter: () => {
+                    controls.enabled = true;
+                    document.getElementById('webgl-container').style.pointerEvents = "auto";
+                },
+                onLeaveBack: () => {
+                    controls.enabled = false;
+                    document.getElementById('webgl-container').style.pointerEvents = "none";
+                    gsap.to(camera.position, { x: 0, y: 0.5, z: 2.5, duration: 1 });
+                }
+            });
+        }
+
+        // --- UI INTERACTIVITY ---
+        function toggleDrawer() {
+            document.getElementById('drawer').classList.toggle('active');
+        }
+
+        function toggleMobileMenu() {
+            const menu = document.getElementById('mobile-menu');
+            menu.classList.toggle('hidden');
+            menu.classList.toggle('flex');
+        }
+
+        function handleForm(e) {
+            e.preventDefault();
+            document.getElementById('concierge-form').classList.add('hidden');
+            document.getElementById('success-msg').classList.remove('hidden');
+        }
+
+        // Custom Cursor
+        document.addEventListener('mousemove', (e) => {
+            gsap.to("#cursor", {
+                x: e.clientX - 10,
+                y: e.clientY - 10,
+                duration: 0.1
+            });
+        });
+
+        document.querySelectorAll('button, a, .material-btn, .hotspot').forEach(el => {
+            el.addEventListener('mouseenter', () => gsap.to("#cursor", { scale: 2, backgroundColor: "rgba(201, 169, 110, 0.2)" }));
+            el.addEventListener('mouseleave', () => gsap.to("#cursor", { scale: 1, backgroundColor: "transparent" }));
+        });
+
+        // Resize Handler
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Initialize
+        window.onload = () => {
+            initThree();
+            initScrollAnimations();
+        };
+    </script>
+</body>
+</html></html>
